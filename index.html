@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RCRS+ Advanced Emergency System</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  background: linear-gradient(135deg, #0f0f0f, #1a1a1a);
+  color: white;
+  text-align: center;
+}
+
+header {
+  padding: 15px;
+  font-size: 24px;
+  color: red;
+  font-weight: bold;
+}
+
+.container {
+  padding: 20px;
+}
+
+button {
+  padding: 15px 30px;
+  font-size: 18px;
+  margin: 10px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.sos {
+  background: red;
+  color: white;
+}
+
+.voice {
+  background: #444;
+  color: white;
+}
+
+.card {
+  background: #222;
+  margin: 10px auto;
+  padding: 10px;
+  width: 80%;
+  border-radius: 10px;
+}
+
+#map {
+  height: 300px;
+  margin: 20px;
+  border-radius: 10px;
+}
+
+#chatBox {
+  margin-top: 20px;
+}
+
+input {
+  padding: 10px;
+  width: 60%;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>🚨 RCRS+ AI Emergency System</header>
+
+<div class="container">
+
+<button class="sos" onclick="sendSOS()">🚨 SEND SOS</button>
+<button class="voice" onclick="startVoice()">🎤 Voice Help</button>
+
+<p id="status"></p>
+
+<div id="map"></div>
+
+<h2>🤖 AI Assistant</h2>
+<div id="chatBox">
+  <input id="userInput" placeholder="Describe your emergency...">
+  <button onclick="askAI()">Send</button>
+  <div id="chat"></div>
+</div>
+
+<h2>📡 Alerts</h2>
+<div id="alerts"></div>
+
+</div>
+
+<script>
+let alerts = JSON.parse(localStorage.getItem("alerts")) || [];
+
+function sendSOS() {
+  navigator.geolocation.getCurrentPosition((pos) => {
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+
+    const alert = {
+      lat,
+      lon,
+      time: new Date().toLocaleString()
+    };
+
+    alerts.push(alert);
+    localStorage.setItem("alerts", JSON.stringify(alerts));
+
+    document.getElementById("status").innerText = "🚨 Alert Sent!";
+    showAlerts();
+    initMap(lat, lon);
+  });
+}
+
+function showAlerts() {
+  const div = document.getElementById("alerts");
+  div.innerHTML = "";
+
+  alerts.slice().reverse().forEach(a => {
+    div.innerHTML += `
+      <div class="card">
+        📍 ${a.lat.toFixed(4)}, ${a.lon.toFixed(4)} <br>
+        ⏰ ${a.time}
+      </div>`;
+  });
+}
+
+// Voice Recognition
+function startVoice() {
+  const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+  recognition.start();
+
+  recognition.onresult = function(event) {
+    const text = event.results[0][0].transcript;
+    document.getElementById("userInput").value = text;
+
+    if (text.toLowerCase().includes("help")) {
+      sendSOS();
+    }
+  };
+}
+
+// AI (Gemini API)
+async function askAI() {
+  const input = document.getElementById("userInput").value;
+  const chat = document.getElementById("chat");
+
+  chat.innerHTML += `<div>🧑: ${input}</div>`;
+
+  const API_KEY = "YOUR_GEMINI_API_KEY";
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1/models/gemini-pro:generateContent?key=${API_KEY}`,
+      {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: input }] }]
+        })
+      }
+    );
+
+    const data = await res.json();
+    const reply = data.candidates[0].content.parts[0].text;
+
+    chat.innerHTML += `<div>🤖: ${reply}</div>`;
+  } catch {
+    chat.innerHTML += `<div>⚠️ AI unavailable</div>`;
+  }
+}
+
+// Map
+function initMap(lat = 20.5937, lon = 78.9629) {
+  const map = new google.maps.Map(document.getElementById("map"), {
+    center: { lat, lng: lon },
+    zoom: 14
+  });
+
+  new google.maps.Marker({
+    position: { lat, lng: lon },
+    map: map
+  });
+}
+
+showAlerts();
+</script>
+
+<script src="https://maps.googleapis.com/maps/api/js?key=YOUR_MAP_API_KEY&callback=initMap" async defer></script>
+
+</body>
+</html>
